@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Copy, Download, RefreshCw } from 'lucide-react';
+import { Copy, Download, RefreshCw, FileJson, FileText } from 'lucide-react';
+import { formatAsText, copyData, downloadData } from '../lib/formatters';
 
 const API_URL = '/api/address';
 
@@ -20,6 +21,7 @@ function AddressGenerator({ onGenerate }) {
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [format, setFormat] = useState('json');
 
   const generate = async () => {
     setLoading(true);
@@ -32,7 +34,10 @@ function AddressGenerator({ onGenerate }) {
       const data = await response.json();
       if (data.success) {
         setResult(data.data);
-        onGenerate({ title: `Address: ${country}`, content: JSON.stringify(data.data, null, 2) });
+        onGenerate({ 
+          title: `Address: ${country}`, 
+          content: format === 'text' ? formatAsText(data.data, 'address') : JSON.stringify(data.data, null, 2) 
+        });
       }
     } catch (error) {
       console.error('Generation failed:', error);
@@ -40,23 +45,17 @@ function AddressGenerator({ onGenerate }) {
     setLoading(false);
   };
 
-  const copyToClipboard = async () => {
-    await navigator.clipboard.writeText(JSON.stringify(result, null, 2));
+  const handleCopy = async () => {
+    await copyData(result, format, 'address');
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const downloadJson = () => {
-    const blob = new Blob([JSON.stringify(result, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `addresses_${Date.now()}.json`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+  const handleDownload = () => {
+    downloadData(result, `addresses_${Date.now()}`, format, 'address');
   };
+
+  const displayContent = result ? (format === 'text' ? formatAsText(result, 'address') : JSON.stringify(result, null, 2)) : '';
 
   return (
     <div className="space-y-6">
@@ -88,12 +87,27 @@ function AddressGenerator({ onGenerate }) {
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <label className="block text-sm font-medium">Generated Addresses</label>
-            <div className="flex gap-2">
-              <button onClick={copyToClipboard} disabled={!result} className="p-2 rounded-lg bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 disabled:opacity-50"><Copy className="w-4 h-4" /></button>
-              <button onClick={downloadJson} disabled={!result} className="p-2 rounded-lg bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 disabled:opacity-50"><Download className="w-4 h-4" /></button>
+            <div className="flex items-center gap-2">
+              {/* Format Toggle */}
+              <div className="flex rounded-lg border bg-gray-100 dark:bg-gray-700 p-1">
+                <button
+                  onClick={() => setFormat('json')}
+                  className={`px-3 py-1.5 text-sm rounded ${format === 'json' ? 'bg-blue-500 text-white' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'}`}
+                >
+                  <FileJson className="w-4 h-4 inline-block mr-1" /> JSON
+                </button>
+                <button
+                  onClick={() => setFormat('text')}
+                  className={`px-3 py-1.5 text-sm rounded ${format === 'text' ? 'bg-blue-500 text-white' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'}`}
+                >
+                  <FileText className="w-4 h-4 inline-block mr-1" /> Text
+                </button>
+              </div>
+              <button onClick={handleCopy} disabled={!result} className="p-2 rounded-lg bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 disabled:opacity-50"><Copy className="w-4 h-4" /></button>
+              <button onClick={handleDownload} disabled={!result} className="p-2 rounded-lg bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 disabled:opacity-50"><Download className="w-4 h-4" /></button>
             </div>
           </div>
-          <textarea value={result ? JSON.stringify(result, null, 2) : ''} readOnly placeholder="Generated addresses will appear here..." className="w-full h-80 p-4 rounded-lg border bg-white dark:bg-gray-800 dark:border-gray-700 font-mono text-sm resize-none" />
+          <textarea value={displayContent} readOnly placeholder="Generated addresses will appear here..." className="w-full h-80 p-4 rounded-lg border bg-white dark:bg-gray-800 dark:border-gray-700 font-mono text-sm resize-none" />
         </div>
       </div>
 

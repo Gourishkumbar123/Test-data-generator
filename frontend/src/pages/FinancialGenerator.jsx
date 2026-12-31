@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Copy, Download, RefreshCw, AlertTriangle } from 'lucide-react';
+import { Copy, Download, RefreshCw, AlertTriangle, FileJson, FileText } from 'lucide-react';
+import { formatAsText, copyData, downloadData } from '../lib/formatters';
 
 const API_URL = '/api/financial';
 
@@ -28,6 +29,7 @@ function FinancialGenerator({ onGenerate }) {
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [format, setFormat] = useState('json'); // 'json' or 'text'
 
   const generateCard = async () => {
     setLoading(true);
@@ -40,7 +42,10 @@ function FinancialGenerator({ onGenerate }) {
       const data = await response.json();
       if (data.success) {
         setResult(data.data);
-        onGenerate({ title: `Card: ${cardType}`, content: JSON.stringify(data.data, null, 2) });
+        onGenerate({ 
+          title: `Card: ${cardType}`, 
+          content: format === 'text' ? formatAsText(data.data, 'financial') : JSON.stringify(data.data, null, 2) 
+        });
       }
     } catch (error) {
       console.error('Generation failed:', error);
@@ -59,7 +64,10 @@ function FinancialGenerator({ onGenerate }) {
       const data = await response.json();
       if (data.success) {
         setResult(data.data);
-        onGenerate({ title: `Bank: ${bankCountry}`, content: JSON.stringify(data.data, null, 2) });
+        onGenerate({ 
+          title: `Bank: ${bankCountry}`, 
+          content: format === 'text' ? formatAsText(data.data, 'financial') : JSON.stringify(data.data, null, 2) 
+        });
       }
     } catch (error) {
       console.error('Generation failed:', error);
@@ -67,11 +75,18 @@ function FinancialGenerator({ onGenerate }) {
     setLoading(false);
   };
 
-  const copyToClipboard = async () => {
-    await navigator.clipboard.writeText(JSON.stringify(result, null, 2));
+  const handleCopy = async () => {
+    await copyData(result, format, 'financial');
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
+
+  const handleDownload = () => {
+    const prefix = activeTab === 'card' ? 'credit_card' : 'bank_account';
+    downloadData(result, `${prefix}_${Date.now()}`, format, 'financial');
+  };
+
+  const displayContent = result ? (format === 'text' ? formatAsText(result, 'financial') : JSON.stringify(result, null, 2)) : '';
 
   return (
     <div className="space-y-6">
@@ -80,9 +95,9 @@ function FinancialGenerator({ onGenerate }) {
         <p className="text-gray-500">Generate credit cards, bank accounts, UPI IDs for testing purposes only</p>
       </div>
 
-      <div className={`p-4 rounded-lg ${darkMode ? 'bg-yellow-900/30 border-yellow-700' : 'bg-yellow-50 border-yellow-200'} border flex items-center gap-3`}>
+      <div className="p-4 rounded-lg bg-yellow-50 border-yellow-200 border flex items-center gap-3">
         <AlertTriangle className="w-5 h-5 text-yellow-600" />
-        <p className="text-sm text-yellow-700 dark:text-yellow-400">
+        <p className="text-sm text-yellow-700">
           <strong>Testing Only:</strong> All generated financial data is for software testing purposes only. Not valid for actual financial transactions.
         </p>
       </div>
@@ -134,13 +149,40 @@ function FinancialGenerator({ onGenerate }) {
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <label className="block text-sm font-medium">Generated Output</label>
-            <button onClick={copyToClipboard} disabled={!result} className="p-2 rounded-lg bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 disabled:opacity-50"><Copy className="w-4 h-4" /></button>
+            <div className="flex items-center gap-2">
+              {/* Format Toggle */}
+              <div className="flex rounded-lg border bg-gray-100 dark:bg-gray-700 p-1">
+                <button
+                  onClick={() => setFormat('json')}
+                  className={`px-3 py-1.5 text-sm rounded ${format === 'json' ? 'bg-blue-500 text-white' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'}`}
+                >
+                  <FileJson className="w-4 h-4 inline-block mr-1" /> JSON
+                </button>
+                <button
+                  onClick={() => setFormat('text')}
+                  className={`px-3 py-1.5 text-sm rounded ${format === 'text' ? 'bg-blue-500 text-white' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'}`}
+                >
+                  <FileText className="w-4 h-4 inline-block mr-1" /> Text
+                </button>
+              </div>
+              <button onClick={handleCopy} disabled={!result} className="p-2 rounded-lg bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 disabled:opacity-50">
+                <Copy className="w-4 h-4" />
+              </button>
+              <button onClick={handleDownload} disabled={!result} className="p-2 rounded-lg bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 disabled:opacity-50">
+                <Download className="w-4 h-4" />
+              </button>
+            </div>
           </div>
-          <textarea value={result ? JSON.stringify(result, null, 2) : ''} readOnly placeholder="Generated data will appear here..." className="w-full h-80 p-4 rounded-lg border bg-white dark:bg-gray-800 dark:border-gray-700 font-mono text-sm resize-none" />
+          <textarea
+            value={displayContent}
+            readOnly
+            placeholder="Generated data will appear here..."
+            className="w-full h-80 p-4 rounded-lg border bg-white dark:bg-gray-800 dark:border-gray-700 font-mono text-sm resize-none"
+          />
         </div>
       </div>
 
-      {copied && <div className="fixed bottom-4 right-4 bg-green-500 text-white px-4 py-2 rounded-lg shadow-lg">Copied!</div>}
+      {copied && <div className="fixed bottom-4 right-4 bg-green-500 text-white px-4 py-2 rounded-lg shadow-lg flex items-center gap-2">Copied!</div>}
     </div>
   );
 }
